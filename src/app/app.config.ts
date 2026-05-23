@@ -18,6 +18,12 @@ import { DashboardServicePort } from './domain/service/dashboard-service.port';
 import { HttpDashboardAdapter } from './infrastructure/adapter/http-dashboard.adapter';
 import { MovementServicePort } from './domain/service/movement-service.port';
 import { HttpMovementAdapter } from './infrastructure/adapter/http-movement.adapter';
+import { ContactServicePort } from './domain/service/contact-service.port';
+import { HttpContactAdapter } from './infrastructure/adapter/http-contact.adapter';
+import { LoanServicePort } from './domain/service/loan-service.port';
+import { HttpLoanAdapter } from './infrastructure/adapter/http-loan.adapter';
+import { BudgetServicePort } from './domain/service/budget-service.port';
+import { HttpBudgetAdapter } from './infrastructure/adapter/http-budget.adapter';
 import { authInterceptor } from './infrastructure/adapter/auth.interceptor';
 import { errorInterceptor } from './infrastructure/adapter/error.interceptor';
 
@@ -33,5 +39,8 @@ export const appConfig: ApplicationConfig = {
     { provide: ProfileServicePort, useClass: HttpProfileAdapter },
     { provide: DashboardServicePort, useClass: HttpDashboardAdapter },
     { provide: MovementServicePort, useClass: HttpMovementAdapter },
+    { provide: ContactServicePort, useClass: HttpContactAdapter },
+    { provide: LoanServicePort, useClass: HttpLoanAdapter },
+    { provide: BudgetServicePort, useClass: HttpBudgetAdapter },
   ],
 };

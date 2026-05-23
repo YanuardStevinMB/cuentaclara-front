@@ -11,11 +11,12 @@ import {
   Category,
   CategoryRequest,
 } from '../../domain/model/movement.model';
+import { environment } from '../../../environments/environment';
 
 @Injectable()
 export class HttpMovementAdapter extends MovementServicePort {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:8080/api';
+  private readonly baseUrl = `${environment.apiUrl}/api`;
 
   getMovements(filter: MovementFilter): Observable<MovementPage> {
     let params = new HttpParams()

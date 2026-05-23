@@ -4,6 +4,8 @@ import { BaseChartDirective } from 'ng2-charts';
 import { ChartConfiguration } from 'chart.js';
 import { DashboardServicePort } from '../../../../domain/service/dashboard-service.port';
 import { ProfileServicePort } from '../../../../domain/service/profile-service.port';
+import { BudgetServicePort } from '../../../../domain/service/budget-service.port';
+import { BudgetSummary } from '../../../../domain/model/budget.model';
 import {
   DashboardSummary,
   MonthlyFlow,
@@ -85,12 +87,13 @@ import {
                 <span class="text-xs text-gray-400">Últimos 6 meses</span>
               </div>
               @if (barChartData.datasets[0].data.length > 0) {
-                <canvas baseChart
-                  [data]="barChartData"
-                  [options]="barChartOptions"
-                  [type]="'bar'"
-                  style="height: 220px;">
-                </canvas>
+                <div style="position: relative; height: 220px; width: 100%;">
+                  <canvas baseChart
+                    [data]="barChartData"
+                    [options]="barChartOptions"
+                    [type]="'bar'">
+                  </canvas>
+                </div>
               } @else {
                 <div class="flex flex-col items-center justify-center py-12 text-gray-400">
                   <svg class="w-12 h-12 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -137,12 +140,13 @@ import {
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
               <h2 class="text-lg font-semibold text-gray-900 mb-3">Distribución de Gastos</h2>
               @if (expenses().length > 0) {
-                <canvas baseChart
-                  [data]="doughnutChartData"
-                  [options]="doughnutChartOptions"
-                  [type]="'doughnut'"
-                  style="height: 180px;">
-                </canvas>
+                <div style="position: relative; height: 180px; width: 100%;">
+                  <canvas baseChart
+                    [data]="doughnutChartData"
+                    [options]="doughnutChartOptions"
+                    [type]="'doughnut'">
+                  </canvas>
+                </div>
                 <div class="mt-4 space-y-2">
                   @for (cat of expenses(); track cat.category) {
                     <div class="flex items-center justify-between text-sm">
@@ -164,6 +168,36 @@ import {
                 </div>
               }
             </div>
+
+            <!-- Budget summary -->
+            @if (budgetSummary()) {
+              <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
+                <h2 class="text-lg font-semibold text-gray-900 mb-3">Presupuestos</h2>
+                <div class="space-y-2">
+                  <div class="flex justify-between text-sm">
+                    <span class="text-gray-500">Presupuestado</span>
+                    <span class="font-medium">{{ budgetSummary()!.totalBudgeted | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
+                  </div>
+                  <div class="flex justify-between text-sm">
+                    <span class="text-gray-500">Gastado</span>
+                    <span class="font-medium text-red-600">{{ budgetSummary()!.totalSpent | currency:'COP':'symbol-narrow':'1.0-0' }}</span>
+                  </div>
+                  <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+                    <div class="h-2 rounded-full bg-emerald-500" [style.width.%]="budgetSummary()!.totalBudgeted > 0 ? (budgetSummary()!.totalSpent / budgetSummary()!.totalBudgeted * 100) : 0"></div>
+                  </div>
+                  @if (budgetSummary()!.exceededCount > 0 || budgetSummary()!.nearLimitCount > 0) {
+                    <div class="mt-2 flex gap-2">
+                      @if (budgetSummary()!.exceededCount > 0) {
+                        <span class="text-xs px-2 py-1 bg-red-100 text-red-700 rounded-full">{{ budgetSummary()!.exceededCount }} excedido(s)</span>
+                      }
+                      @if (budgetSummary()!.nearLimitCount > 0) {
+                        <span class="text-xs px-2 py-1 bg-amber-100 text-amber-700 rounded-full">{{ budgetSummary()!.nearLimitCount }} cerca del límite</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
 
             <!-- Upcoming payments -->
             <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-100">
@@ -217,6 +251,7 @@ import {
 export class DashboardPageComponent implements OnInit {
   private readonly dashboardService = inject(DashboardServicePort);
   private readonly profileService = inject(ProfileServicePort);
+  private readonly budgetService = inject(BudgetServicePort);
 
   userName = signal('');
   userInitial = signal('U');
@@ -234,6 +269,7 @@ export class DashboardPageComponent implements OnInit {
   alerts = signal<DashboardAlert[]>([]);
   expenses = signal<ExpenseByCategory[]>([]);
   upcomingPayments = signal<UpcomingPayment[]>([]);
+  budgetSummary = signal<BudgetSummary | null>(null);
 
   barChartData: ChartConfiguration<'bar'>['data'] = {
     labels: [],
@@ -274,18 +310,20 @@ export class DashboardPageComponent implements OnInit {
 
     this.profileService.getProfile().subscribe({
       next: (profile) => {
-        this.userName.set(profile.fullName);
+        if (!profile) return;
+        this.userName.set(profile.fullName ?? '');
         this.userInitial.set(profile.fullName?.charAt(0).toUpperCase() || 'U');
         this.firstName.set(profile.fullName?.split(' ')[0] || 'Usuario');
       },
     });
 
     this.dashboardService.getSummary().subscribe({
-      next: (data) => this.summary.set(data),
+      next: (data) => { if (data) this.summary.set(data); },
     });
 
     this.dashboardService.getMonthlyFlow(6).subscribe({
       next: (flows) => {
+        if (!flows) return;
         this.barChartData = {
           labels: flows.map((f) => f.month),
           datasets: [
@@ -297,11 +335,12 @@ export class DashboardPageComponent implements OnInit {
     });
 
     this.dashboardService.getAlerts().subscribe({
-      next: (data) => this.alerts.set(data),
+      next: (data) => { if (data) this.alerts.set(data); },
     });
 
     this.dashboardService.getExpensesByCategory().subscribe({
       next: (data) => {
+        if (!data) return;
         this.expenses.set(data);
         this.doughnutChartData = {
           labels: data.map((d) => d.category),
@@ -316,7 +355,11 @@ export class DashboardPageComponent implements OnInit {
     });
 
     this.dashboardService.getUpcomingPayments().subscribe({
-      next: (data) => this.upcomingPayments.set(data),
+      next: (data) => { if (data) this.upcomingPayments.set(data); },
+    });
+
+    this.budgetService.getSummary().subscribe({
+      next: (data) => { if (data) this.budgetSummary.set(data); },
     });
   }
 

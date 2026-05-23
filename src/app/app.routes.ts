@@ -33,6 +33,34 @@ export const routes: Routes = [
             (m) => m.MovementsPageComponent
           ),
       },
+      {
+        path: 'contacts',
+        loadComponent: () =>
+          import('./presentation/contacts/pages/contacts-page/contacts-page.component').then(
+            (m) => m.ContactsPageComponent
+          ),
+      },
+      {
+        path: 'loans',
+        loadComponent: () =>
+          import('./presentation/loans/pages/loans-page/loans-page.component').then(
+            (m) => m.LoansPageComponent
+          ),
+      },
+      {
+        path: 'budgets',
+        loadComponent: () =>
+          import('./presentation/budgets/pages/budgets-page/budgets-page.component').then(
+            (m) => m.BudgetsPageComponent
+          ),
+      },
+      {
+        path: 'reports',
+        loadComponent: () =>
+          import('./presentation/reports/pages/reports-page/reports-page.component').then(
+            (m) => m.ReportsPageComponent
+          ),
+      },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },
