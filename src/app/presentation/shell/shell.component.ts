@@ -26,7 +26,9 @@ export class ShellComponent implements OnInit {
   menuItems: MenuItem[] = [
     { label: 'Dashboard', icon: '&#x1F4CA;', route: '/dashboard' },
     { label: 'Movimientos', icon: '&#x1F4B8;', route: '/movements' },
+    { label: 'Contactos', icon: '&#x1F464;', route: '/contacts' },
     { label: 'Préstamos', icon: '&#x1F4B3;', route: '/loans' },
+    { label: 'Presupuestos', icon: '&#x1F4B0;', route: '/budgets' },
     { label: 'Reportes', icon: '&#x1F4C4;', route: '/reports' },
     { label: 'Ajustes', icon: '&#x2699;', route: '/settings' },
   ];
@@ -34,8 +36,9 @@ export class ShellComponent implements OnInit {
   ngOnInit(): void {
     this.profileService.getProfile().subscribe({
       next: (profile) => {
-        this.userName.set(profile.fullName);
-        this.userEmail.set(profile.email);
+        if (!profile) return;
+        this.userName.set(profile.fullName ?? '');
+        this.userEmail.set(profile.email ?? '');
         this.userInitial.set(profile.fullName?.charAt(0).toUpperCase() || 'U');
       },
     });

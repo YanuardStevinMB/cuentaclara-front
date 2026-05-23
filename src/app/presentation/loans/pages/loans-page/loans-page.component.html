@@ -1,0 +1,276 @@
+<div class="p-6 max-w-7xl mx-auto">
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-2xl font-bold text-gray-900">Préstamos</h1>
+      <p class="text-gray-500 text-sm">Gestiona tus préstamos dados y recibidos</p>
+    </div>
+    <button (click)="openCreateLoan()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+      + Nuevo Préstamo
+    </button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6" *ngIf="summary()">
+    <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+      <p class="text-xs text-gray-500 mb-1">Prestado (por cobrar)</p>
+      <p class="text-lg font-bold text-orange-600">{{ formatCurrency(summary()!.totalGiven) }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+      <p class="text-xs text-gray-500 mb-1">Recibido (por pagar)</p>
+      <p class="text-lg font-bold text-blue-600">{{ formatCurrency(summary()!.totalReceived) }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+      <p class="text-xs text-gray-500 mb-1">Balance neto</p>
+      <p class="text-lg font-bold" [class]="summary()!.balance >= 0 ? 'text-green-600' : 'text-red-600'">
+        {{ formatCurrency(summary()!.balance) }}
+      </p>
+    </div>
+    <div class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm">
+      <p class="text-xs text-gray-500 mb-1">Préstamos activos / vencidos</p>
+      <p class="text-lg font-bold text-gray-900">{{ summary()!.activeLoansCount }}
+        <span class="text-red-500 text-sm font-normal" *ngIf="summary()!.overdueLoansCount"> ({{ summary()!.overdueLoansCount }} vencidos)</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="flex gap-3 mb-4">
+    <select [ngModel]="filterDirection()" (ngModelChange)="filterDirection.set($event); applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+      <option value="">Todas las direcciones</option>
+      <option value="GIVEN">Prestados</option>
+      <option value="RECEIVED">Recibidos</option>
+    </select>
+    <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event); applyFilters()"
+            class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white">
+      <option value="">Todos los estados</option>
+      <option value="ACTIVE">Activos</option>
+      <option value="OVERDUE">Vencidos</option>
+      <option value="PAID">Pagados</option>
+      <option value="CANCELLED">Cancelados</option>
+    </select>
+  </div>
+
+  <!-- Loading -->
+  <div *ngIf="isLoading()" class="text-center py-12 text-gray-400">Cargando...</div>
+
+  <!-- Empty state -->
+  <div *ngIf="!isLoading() && (loans()?.length ?? 0) === 0" class="bg-white rounded-xl border border-gray-100 p-12 text-center shadow-sm">
+    <svg class="w-14 h-14 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>
+    </svg>
+    <p class="text-gray-500 mb-1">No hay préstamos registrados</p>
+    <p class="text-xs text-gray-400">Crea tu primer préstamo con el botón de arriba</p>
+  </div>
+
+  <!-- Loans list -->
+  <div *ngIf="!isLoading() && (loans()?.length ?? 0) > 0" class="space-y-3">
+    <div *ngFor="let loan of loans()" class="bg-white rounded-xl border border-gray-100 p-4 shadow-sm hover:shadow-md transition-shadow">
+      <div class="flex items-start justify-between">
+        <div class="flex-1 cursor-pointer" (click)="openDetail(loan)">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-sm font-semibold text-gray-900">{{ loan.title }}</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium" [class]="getStatusColor(loan.status)">
+              {{ getStatusLabel(loan.status) }}
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium"
+                  [class]="loan.loanDirection === 'GIVEN' ? 'bg-orange-50 text-orange-600' : 'bg-blue-50 text-blue-600'">
+              {{ getDirectionLabel(loan.loanDirection) }}
+            </span>
+          </div>
+          <p class="text-xs text-gray-500 mb-2">{{ loan.contactName }} · Vence: {{ loan.dueDate }}</p>
+          <!-- Progress -->
+          <div class="flex items-center gap-3">
+            <div class="flex-1 bg-gray-100 rounded-full h-2 overflow-hidden">
+              <div class="h-full bg-indigo-500 rounded-full transition-all" [style.width.%]="getProgress(loan)"></div>
+            </div>
+            <span class="text-xs text-gray-500 whitespace-nowrap">{{ formatCurrency(loan.paidAmount) }} / {{ formatCurrency(loan.expectedTotalAmount) }}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 ml-3">
+          <button (click)="openPaymentModal(loan.id)" *ngIf="loan.status === 'ACTIVE' || loan.status === 'OVERDUE'"
+                  class="p-1.5 rounded-lg hover:bg-green-50 text-green-600" title="Registrar pago">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>
+          </button>
+          <button (click)="editLoan(loan)" *ngIf="loan.status === 'ACTIVE'"
+                  class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-500" title="Editar">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </button>
+          <button (click)="markAsPaid(loan)" *ngIf="loan.status === 'ACTIVE' || loan.status === 'OVERDUE'"
+                  class="p-1.5 rounded-lg hover:bg-green-50 text-green-600" title="Marcar pagado">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOAN MODAL -->
+  <div *ngIf="showLoanModal()" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="p-6">
+        <h2 class="text-lg font-bold text-gray-900 mb-4">{{ editingLoan() ? 'Editar' : 'Nuevo' }} Préstamo</h2>
+        <div class="space-y-3">
+          <!-- Direction -->
+          <div *ngIf="!editingLoan()">
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Dirección</label>
+            <select [ngModel]="loanForm().direction" (ngModelChange)="updateLoanForm('direction', $event)"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+              <option value="GIVEN">Yo presté (me deben)</option>
+              <option value="RECEIVED">Me prestaron (yo debo)</option>
+            </select>
+          </div>
+          <!-- Contact -->
+          <div *ngIf="!editingLoan()">
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Contacto</label>
+            <select [ngModel]="loanForm().contactId" (ngModelChange)="updateLoanForm('contactId', $event)"
+                    class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+              <option value="">Seleccionar contacto</option>
+              <option *ngFor="let c of contacts()" [value]="c.id">{{ c.fullName }}</option>
+            </select>
+          </div>
+          <!-- Title -->
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Título</label>
+            <input [ngModel]="loanForm().title" (ngModelChange)="updateLoanForm('title', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Ej: Préstamo para negocio">
+          </div>
+          <!-- Amount -->
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Monto principal</label>
+            <input type="number" [ngModel]="loanForm().amount" (ngModelChange)="updateLoanForm('amount', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="0">
+          </div>
+          <!-- Interest -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-medium text-gray-600 mb-1 block">Tipo interés</label>
+              <select [ngModel]="loanForm().interestType" (ngModelChange)="updateLoanForm('interestType', $event)"
+                      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                <option value="NONE">Sin interés</option>
+                <option value="FIXED">Fijo</option>
+                <option value="PERCENTAGE">Porcentaje</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-xs font-medium text-gray-600 mb-1 block">Tasa / Monto</label>
+              <input type="number" [ngModel]="loanForm().interestRate" (ngModelChange)="updateLoanForm('interestRate', $event)"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="0">
+            </div>
+          </div>
+          <!-- Expected total -->
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Total esperado (con intereses)</label>
+            <input type="number" [ngModel]="loanForm().expectedTotal" (ngModelChange)="updateLoanForm('expectedTotal', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Igual al monto si no hay intereses">
+          </div>
+          <!-- Dates -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs font-medium text-gray-600 mb-1 block">Fecha préstamo</label>
+              <input type="date" [ngModel]="loanForm().loanDate" (ngModelChange)="updateLoanForm('loanDate', $event)"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div>
+              <label class="text-xs font-medium text-gray-600 mb-1 block">Fecha vencimiento</label>
+              <input type="date" [ngModel]="loanForm().dueDate" (ngModelChange)="updateLoanForm('dueDate', $event)"
+                     class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+            </div>
+          </div>
+          <!-- Description -->
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Descripción</label>
+            <textarea [ngModel]="loanForm().description" (ngModelChange)="updateLoanForm('description', $event)"
+                      class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" rows="2" placeholder="Notas opcionales"></textarea>
+          </div>
+        </div>
+        <div class="flex gap-3 mt-5">
+          <button (click)="showLoanModal.set(false)" class="flex-1 border border-gray-200 rounded-lg py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
+          <button (click)="saveLoan()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg py-2 text-sm font-medium">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT MODAL -->
+  <div *ngIf="showPaymentModal()" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+      <div class="p-6">
+        <h2 class="text-lg font-bold text-gray-900 mb-4">Registrar Pago</h2>
+        <div class="space-y-3">
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Monto</label>
+            <input type="number" [ngModel]="paymentForm().amount" (ngModelChange)="updatePaymentForm('amount', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="0">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Fecha de pago</label>
+            <input type="date" [ngModel]="paymentForm().paidOn" (ngModelChange)="updatePaymentForm('paidOn', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Método de pago</label>
+            <input [ngModel]="paymentForm().paymentMethod" (ngModelChange)="updatePaymentForm('paymentMethod', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Efectivo, transferencia...">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-gray-600 mb-1 block">Descripción</label>
+            <input [ngModel]="paymentForm().description" (ngModelChange)="updatePaymentForm('description', $event)"
+                   class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Nota opcional">
+          </div>
+        </div>
+        <div class="flex gap-3 mt-5">
+          <button (click)="showPaymentModal.set(false)" class="flex-1 border border-gray-200 rounded-lg py-2 text-sm text-gray-600 hover:bg-gray-50">Cancelar</button>
+          <button (click)="savePayment()" class="flex-1 bg-green-600 hover:bg-green-700 text-white rounded-lg py-2 text-sm font-medium">Registrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div *ngIf="showDetail()" class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="p-6" *ngIf="selectedLoan() as loan">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-gray-900">{{ loan.title }}</h2>
+          <button (click)="closeDetail()" class="text-gray-400 hover:text-gray-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mb-4 text-sm">
+          <div><span class="text-gray-500">Contacto:</span> <span class="font-medium">{{ loan.contactName }}</span></div>
+          <div><span class="text-gray-500">Dirección:</span> <span class="font-medium">{{ getDirectionLabel(loan.loanDirection) }}</span></div>
+          <div><span class="text-gray-500">Estado:</span> <span class="px-2 py-0.5 rounded-full text-xs font-medium" [class]="getStatusColor(loan.status)">{{ getStatusLabel(loan.status) }}</span></div>
+          <div><span class="text-gray-500">Vencimiento:</span> <span class="font-medium">{{ loan.dueDate }}</span></div>
+          <div><span class="text-gray-500">Principal:</span> <span class="font-medium">{{ formatCurrency(loan.principalAmount) }}</span></div>
+          <div><span class="text-gray-500">Total esperado:</span> <span class="font-medium">{{ formatCurrency(loan.expectedTotalAmount) }}</span></div>
+          <div><span class="text-gray-500">Pagado:</span> <span class="font-medium text-green-600">{{ formatCurrency(loan.paidAmount) }}</span></div>
+          <div><span class="text-gray-500">Pendiente:</span> <span class="font-medium text-red-600">{{ formatCurrency(loan.remainingAmount) }}</span></div>
+        </div>
+        <div *ngIf="loan.description" class="text-sm text-gray-500 mb-4 p-3 bg-gray-50 rounded-lg">{{ loan.description }}</div>
+
+        <!-- Payments -->
+        <div class="border-t pt-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-gray-700">Historial de pagos</h3>
+            <button *ngIf="loan.status === 'ACTIVE' || loan.status === 'OVERDUE'" (click)="openPaymentModal(loan.id)"
+                    class="text-xs bg-green-600 text-white px-3 py-1 rounded-lg hover:bg-green-700">+ Pago</button>
+          </div>
+          <div *ngIf="payments().length === 0" class="text-xs text-gray-400 text-center py-4">Sin pagos registrados</div>
+          <div *ngFor="let p of payments()" class="flex items-center justify-between py-2 border-b border-gray-50 last:border-0">
+            <div>
+              <p class="text-sm font-medium" [class]="p.status === 'VOIDED' ? 'line-through text-gray-400' : 'text-gray-900'">
+                {{ formatCurrency(p.amount) }}
+              </p>
+              <p class="text-xs text-gray-500">{{ p.paidOn }} · {{ p.paymentMethod || 'N/A' }}</p>
+            </div>
+            <button *ngIf="p.status === 'ACTIVE'" (click)="voidPayment(p.id)"
+                    class="text-xs text-red-500 hover:text-red-700">Anular</button>
+            <span *ngIf="p.status === 'VOIDED'" class="text-xs text-gray-400">Anulado</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

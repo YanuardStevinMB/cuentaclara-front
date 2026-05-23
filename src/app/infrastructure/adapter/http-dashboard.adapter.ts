@@ -9,11 +9,12 @@ import {
   UpcomingPayment,
   DashboardAlert,
 } from '../../domain/model/dashboard.model';
+import { environment } from '../../../environments/environment';
 
 @Injectable()
 export class HttpDashboardAdapter extends DashboardServicePort {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:8080/api/dashboard';
+  private readonly baseUrl = `${environment.apiUrl}/api/dashboard`;
 
   getSummary(): Observable<DashboardSummary> {
     return this.http.get<DashboardSummary>(`${this.baseUrl}/summary`);

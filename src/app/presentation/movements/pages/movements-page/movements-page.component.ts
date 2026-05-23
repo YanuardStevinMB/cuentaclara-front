@@ -89,9 +89,11 @@ export class MovementsPageComponent implements OnInit {
     const filter = this.buildFilter();
     this.movementService.getMovements(filter).subscribe({
       next: (page) => {
-        this.movements.set(page.content);
-        this.totalPages.set(page.totalPages);
-        this.totalElements.set(page.totalElements);
+        if (page) {
+          this.movements.set(page.content ?? []);
+          this.totalPages.set(page.totalPages ?? 0);
+          this.totalElements.set(page.totalElements ?? 0);
+        }
         this.isLoading.set(false);
       },
       error: () => this.isLoading.set(false),
@@ -101,7 +103,7 @@ export class MovementsPageComponent implements OnInit {
   loadSummary() {
     const filter = this.buildFilter();
     this.movementService.getSummary(filter).subscribe({
-      next: (s) => this.summary.set(s),
+      next: (s) => { if (s) this.summary.set(s); },
     });
   }
 
