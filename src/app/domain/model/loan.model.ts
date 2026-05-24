@@ -3,7 +3,7 @@ export interface Loan {
   contactId: string;
   userId: string;
   loanDirection: 'GIVEN' | 'RECEIVED';
-  status: 'ACTIVE' | 'OVERDUE' | 'PAID' | 'CANCELLED';
+  status: 'ACTIVE' | 'OVERDUE' | 'PAID' | 'CANCELLED' | 'ARCHIVED';
   title: string;
   principalAmount: number;
   interestType: 'NONE' | 'FIXED' | 'PERCENTAGE';

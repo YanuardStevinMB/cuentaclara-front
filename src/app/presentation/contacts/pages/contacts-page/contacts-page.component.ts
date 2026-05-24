@@ -35,7 +35,7 @@ export class ContactsPageComponent implements OnInit {
 
   filteredContacts = computed(() => {
     const query = this.searchQuery().toLowerCase();
-    const contacts = this.contacts();
+    const contacts = this.contacts() || [];
     if (!query) return contacts;
     return contacts.filter(
       (c) =>
@@ -45,8 +45,8 @@ export class ContactsPageComponent implements OnInit {
     );
   });
 
-  activeCount = computed(() => this.contacts().filter((c) => c.active).length);
-  totalCount = computed(() => this.contacts().length);
+  activeCount = computed(() => (this.contacts() || []).filter((c) => c.active).length);
+  totalCount = computed(() => (this.contacts() || []).length);
 
   ngOnInit(): void {
     this.loadContacts();
@@ -56,7 +56,7 @@ export class ContactsPageComponent implements OnInit {
     this.isLoading.set(true);
     this.contactService.getContacts(undefined, this.showActiveOnly()).subscribe({
       next: (contacts) => {
-        this.contacts.set(contacts);
+        this.contacts.set(contacts || []);
         this.isLoading.set(false);
       },
       error: () => this.isLoading.set(false),
